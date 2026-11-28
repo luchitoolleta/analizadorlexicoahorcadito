@@ -18,7 +18,7 @@ private static final String[] RESERVADAS = {
 
       private boolean esReservada(String lexema) {
         for (String r : RESERVADAS) {
-            if (r.equals(lexema)) {
+           if (r.equals(lexema)) {
                 return true;
             }
         }
@@ -72,14 +72,14 @@ public Token leerOperador() {
         if (posicion < texto.length()) {
             char siguiente = texto.charAt(posicion);
 
-            if (primero == '+' && (siguiente == '+' || siguiente == '=')) {
+    if (primero == '+' && (siguiente == '+' || siguiente == '=')) {
             posicion++;
             } else if (primero == '-' && (siguiente == '-' || siguiente == '=')) {
         posicion++;
       } else if ((primero == '=' || primero == '<' || primero == '>' || primero == '!') && siguiente == '=') {
           posicion++;
             } else if (primero == '&' && siguiente == '&') {
-                posicion++;
+               posicion++;
             } else if (primero == '|' && siguiente == '|') {
              posicion++;
             }
@@ -113,8 +113,7 @@ public Token leerCaracter() {
     return new Token("ERROR", texto.substring(inicio, posicion));
          }          
 
-
-    public ArrayList<Token> analizar() {
+ public ArrayList<Token> analizar() {
     ArrayList<Token> tokens = new ArrayList<>();
     while (posicion < texto.length()) {
         
