@@ -1,0 +1,7 @@
+public class ConErrores {
+    int precio = 10 # 2;
+    String texto = "esta cadena no se cierra;
+    char letra = 'ab';
+    int dinero = 5 ` 3;
+    /* este comentario nunca se cierra
+    int x = 1;

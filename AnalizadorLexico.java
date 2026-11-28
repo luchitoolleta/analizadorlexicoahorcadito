@@ -4,16 +4,79 @@ public class AnalizadorLexico {
     private String texto;
     private int posicion;
 
+    // posicion actual dentro del texto (para informar donde esta cada token o error)
+    private int linea;
+    private int columna;
 
+    // linea y columna donde empieza el token que se esta leyendo
+    private int lineaInicio;
+    private int columnaInicio;
+
+    // lista de mensajes de error lexico
+    private ArrayList<String> errores;
+
+    // tabla de simbolos: guarda la primera aparicion de cada identificador
+    private ArrayList<Token> tablaSimbolos;
+
+
+// todas las palabras reservadas de Java (true, false y null son literales, pero tampoco se pueden usar como nombres)
 private static final String[] RESERVADAS = {
-        "class", "public", "private", "static", "void", "new", "this",
-        "return", "if", "else", "while", "for", "int", "char", "boolean",
-        "true", "false", "import"
+        "abstract", "assert", "boolean", "break", "byte", "case", "catch",
+        "char", "class", "const", "continue", "default", "do", "double",
+        "else", "enum", "extends", "final", "finally", "float", "for",
+        "goto", "if", "implements", "import", "instanceof", "int",
+        "interface", "long", "native", "new", "package", "private",
+        "protected", "public", "return", "short", "static", "strictfp",
+        "super", "switch", "synchronized", "this", "throw", "throws",
+        "transient", "try", "void", "volatile", "while",
+        "true", "false", "null"
  };
 
     public AnalizadorLexico(String texto){
         this.texto = texto;
         this.posicion = 0;
+        this.linea = 1;
+        this.columna = 1;
+        this.errores = new ArrayList<>();
+        this.tablaSimbolos = new ArrayList<>();
+    }
+
+    public ArrayList<String> getErrores(){
+        return errores;
+    }
+
+    public ArrayList<Token> getTablaSimbolos(){
+        return tablaSimbolos;
+    }
+
+    // avanza un caracter y actualiza la linea y la columna
+    private void avanzar(){
+        if (texto.charAt(posicion) == '\n') {
+            linea++;
+            columna = 1;
+        } else {
+            columna++;
+        }
+        posicion++;
+    }
+
+    // devuelve el caracter que sigue al actual (o 0 si no hay mas texto)
+    private char siguiente(){
+        if (posicion + 1 < texto.length()) {
+            return texto.charAt(posicion + 1);
+        }
+        return 0;
+    }
+
+    // crea un token con la linea y columna donde empezo
+    private Token crearToken(String tipo, String lexema){
+        return new Token(tipo, lexema, lineaInicio, columnaInicio);
+    }
+
+    // guarda un mensaje de error lexico y devuelve el token ERROR
+    private Token crearError(String lexema, String mensaje){
+        errores.add("Error lexico en linea " + lineaInicio + ", columna " + columnaInicio + ": " + mensaje);
+        return crearToken("ERROR", lexema);
     }
 
       private boolean esReservada(String lexema) {
@@ -25,114 +88,208 @@ private static final String[] RESERVADAS = {
         return false;
     }
 
-    public Token leerNumero(){
-      
-        int inicio = posicion;
-        for(; posicion<texto.length(); posicion++){
-            if(!Character.isDigit(texto.charAt(posicion))){
-                break;
+    // agrega el identificador a la tabla de simbolos si todavia no estaba
+    private void agregarSimbolo(Token t){
+        for (Token s : tablaSimbolos) {
+            if (s.getLexema().equals(t.getLexema())) {
+                return;
             }
         }
-        return new Token("NUMERO", texto.substring(inicio, posicion));
+        tablaSimbolos.add(t);
+    }
+
+    // numeros enteros (123) y decimales (3.14)
+    public Token leerNumero(){
+
+        int inicio = posicion;
+        while (posicion < texto.length() && Character.isDigit(texto.charAt(posicion))) {
+            avanzar();
+        }
+
+        // si hay un punto seguido de un digito, es un numero decimal
+        if (posicion < texto.length() && texto.charAt(posicion) == '.' && Character.isDigit(siguiente())) {
+            avanzar();
+            while (posicion < texto.length() && Character.isDigit(texto.charAt(posicion))) {
+                avanzar();
+            }
+            return crearToken("NUMERO_DECIMAL", texto.substring(inicio, posicion));
+        }
+
+        return crearToken("NUMERO_ENTERO", texto.substring(inicio, posicion));
 
     }
 
 public Token error() {
-        Token t = new Token("ERROR", String.valueOf(texto.charAt(posicion)));
-        posicion++;
-        return t;
+        String lexema = String.valueOf(texto.charAt(posicion));
+        avanzar();
+        return crearError(lexema, "caracter '" + lexema + "' no reconocido");
 }
 
         public Token leerIdentificador(){
-      
+
         int inicio = posicion;
-        for(; posicion<texto.length(); posicion++){
-            if(!(Character.isLetterOrDigit(texto.charAt(posicion)) || (texto.charAt(posicion) == '_'))){
-                break;
-            }
+        // en Java un identificador puede tener letras, digitos, _ y $
+        while (posicion < texto.length() && (Character.isLetterOrDigit(texto.charAt(posicion)) || texto.charAt(posicion) == '_' || texto.charAt(posicion) == '$')) {
+            avanzar();
         }
            String lexema = texto.substring(inicio, posicion);
         if (esReservada(lexema)) {
-           return new Token("PALABRA_RESERVADA", lexema);
+           return crearToken("PALABRA_RESERVADA", lexema);
             }
-        return new Token("IDENTIFICADOR", lexema);    }
+        Token t = crearToken("IDENTIFICADOR", lexema);
+        agregarSimbolo(t);
+        return t;    }
 
 public Token leerDelimitador() {
-    Token t = new Token("DELIMITADOR", String.valueOf(texto.charAt(posicion)));
-    posicion++;
-    return t;
+    String lexema = String.valueOf(texto.charAt(posicion));
+    avanzar();
+    return crearToken("DELIMITADOR", lexema);
 }
 
 
 public Token leerOperador() {
         int inicio = posicion;
         char primero = texto.charAt(posicion);
-        posicion++;
+        avanzar();
 
         if (posicion < texto.length()) {
             char siguiente = texto.charAt(posicion);
 
-    if (primero == '+' && (siguiente == '+' || siguiente == '=')) {
+            if (primero == '+' && (siguiente == '+' || siguiente == '=')) {
             posicion++;
             } else if (primero == '-' && (siguiente == '-' || siguiente == '=')) {
-        posicion++;
+        avanzar();
+      } else if ((primero == '*' || primero == '/' || primero == '%') && siguiente == '=') {
+          avanzar();
       } else if ((primero == '=' || primero == '<' || primero == '>' || primero == '!') && siguiente == '=') {
-          posicion++;
+          avanzar();
             } else if (primero == '&' && siguiente == '&') {
-               posicion++;
+                posicion++;
             } else if (primero == '|' && siguiente == '|') {
-             posicion++;
+             avanzar();
             }
         }
-        return new Token("OPERADOR", texto.substring(inicio, posicion));
+        String lexema = texto.substring(inicio, posicion);
+        return crearToken(tipoOperador(lexema), lexema);
     }
+
+// decide que clase de operador es segun el lexema
+private String tipoOperador(String op) {
+    if (op.equals("+") || op.equals("-") || op.equals("*") || op.equals("/") || op.equals("%")
+            || op.equals("++") || op.equals("--")) {
+        return "OP_ARITMETICO";
+    }
+    if (op.equals("==") || op.equals("!=") || op.equals("<") || op.equals(">")
+            || op.equals("<=") || op.equals(">=")) {
+        return "OP_RELACIONAL";
+    }
+    if (op.equals("&&") || op.equals("||") || op.equals("!") || op.equals("&") || op.equals("|")) {
+        return "OP_LOGICO";
+    }
+    if (op.equals("?")) {
+        return "OP_TERNARIO";
+    }
+    // =, +=, -=, *=, /=, %=
+    return "OP_ASIGNACION";
+}
 
 public Token leerCadena() {
     int inicio = posicion;
-    posicion++;  
-    while (posicion < texto.length() && texto.charAt(posicion) != '"') {
-        posicion++;  
+    avanzar();   // comilla de apertura
+    // una cadena termina en la comilla de cierre; si llega un salto de linea quedo sin cerrar
+    while (posicion < texto.length() && texto.charAt(posicion) != '"' && texto.charAt(posicion) != '\n') {
+        if (texto.charAt(posicion) == '\\' && posicion + 1 < texto.length()) {
+            avanzar();   // la barra invertida
+        }
+        avanzar();
     }
 
-    if (posicion < texto.length()) {
-        posicion++;  
-        return new Token("CADENA", texto.substring(inicio, posicion));
+    if (posicion < texto.length() && texto.charAt(posicion) == '"') {
+        avanzar();   // comilla de cierre
+        return crearToken("CADENA", texto.substring(inicio, posicion));
     }
-    return new Token("ERROR", texto.substring(inicio, posicion));
+    return crearError(texto.substring(inicio, posicion), "cadena sin cerrar");
 }
 
 
 public Token leerCaracter() {
     int inicio = posicion;
-    posicion++;  
+    avanzar();   // comilla de apertura
 
-    if (posicion + 1 < texto.length() && texto.charAt(posicion + 1) == '\'') {
-        posicion += 2;
-        return new Token("CARACTER", texto.substring(inicio, posicion));
+    if (posicion < texto.length() && texto.charAt(posicion) != '\'' && texto.charAt(posicion) != '\n') {
+        if (texto.charAt(posicion) == '\\' && posicion + 1 < texto.length()) {
+            avanzar();   // la barra invertida de un escape como '\n'
+        }
+        avanzar();   // el caracter
+
+        if (posicion < texto.length() && texto.charAt(posicion) == '\'') {
+            avanzar();   // comilla de cierre
+            return crearToken("CARACTER", texto.substring(inicio, posicion));
+        }
     }
-    return new Token("ERROR", texto.substring(inicio, posicion));
-         }          
+
+    // caracter mal formado (por ejemplo 'ab'): si mas adelante en la misma linea hay
+    // una comilla de cierre, se toma todo hasta ahi como un solo error
+    int fin = posicion;
+    while (fin < texto.length() && texto.charAt(fin) != '\'' && texto.charAt(fin) != '\n') {
+        fin++;
+    }
+    if (fin < texto.length() && texto.charAt(fin) == '\'') {
+        while (posicion <= fin) {
+            avanzar();
+        }
+    }
+    return crearError(texto.substring(inicio, posicion), "caracter mal formado");
+         }
+
+// comentario de una linea: // ... hasta el fin de linea
+public void saltarComentarioLinea() {
+    while (posicion < texto.length() && texto.charAt(posicion) != '\n') {
+        avanzar();
+    }
+}
+
+// comentario de varias lineas: /* ... */
+public void saltarComentarioBloque() {
+    avanzar();   // la barra
+    avanzar();   // el asterisco
+    while (posicion < texto.length()) {
+        if (texto.charAt(posicion) == '*' && siguiente() == '/') {
+            avanzar();
+            avanzar();
+            return;
+        }
+        avanzar();
+    }
+    errores.add("Error lexico en linea " + lineaInicio + ", columna " + columnaInicio + ": comentario sin cerrar");
+}
 
  public ArrayList<Token> analizar() {
     ArrayList<Token> tokens = new ArrayList<>();
     while (posicion < texto.length()) {
-        
+
         char c = texto.charAt(posicion);
+        lineaInicio = linea;
+        columnaInicio = columna;
 
         if (Character.isWhitespace(c)) {
-            posicion++;
+            avanzar();
+        } else if (c == '/' && siguiente() == '/') {
+            saltarComentarioLinea();
+        } else if (c == '/' && siguiente() == '*') {
+            saltarComentarioBloque();
         } else if (Character.isDigit(c)) {
                         tokens.add(leerNumero());
 
-        } else if (Character.isLetter(c) || c == '_') {
+        } else if (Character.isLetter(c) || c == '_' || c == '$') {
     tokens.add(leerIdentificador());
         } else if (c == '"') {
     tokens.add(leerCadena());
         } else if (c == '\'') {
     tokens.add(leerCaracter());
-        } else if ("(){}[];,.".indexOf(c) != -1) {   // se agregó el punto
+        } else if ("(){}[];,.:@".indexOf(c) != -1) {   // se agregaron el punto, los dos puntos y @ (anotaciones como @Override)
     tokens.add(leerDelimitador());
-        } else if ("=<>+-!*/&|".indexOf(c) != -1) {
+        } else if ("=<>+-!*/%&|?".indexOf(c) != -1) {   // se agregaron % y ?
     tokens.add(leerOperador());
       } else {
     tokens.add(error());
