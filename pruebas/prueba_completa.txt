@@ -1,0 +1,18 @@
+// Prueba con todo lo que reconoce el analizador lexico
+/* comentario
+   de varias lineas */
+public class Prueba {
+    private double precio = 3.14;
+    private int total = 0;
+
+    public void calcular(int cantidad) {
+        total += cantidad * 2;
+        total %= 7;
+        boolean mayor = total >= 10 && cantidad != 0 || !false;
+        String mensaje = "dijo \"hola\" y se fue";
+        char salto = '\n';
+        char comilla = '\'';
+        int resultado = mayor ? 1 : 0;
+        String nada = null;
+    }
+}
