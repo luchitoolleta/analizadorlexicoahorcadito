@@ -73,7 +73,7 @@ public void Mostrarestado(){
             char letra = e.charAt(0);
 
             if (juego1.Letrausada(letra)) {
-        System.out.println("Ya usaste esa letra, probá con otra.");
+            System.out.println("Letra ya usada.");
         } else{
             juego1.Adivinar(letra);
             juego1.Mostrarestado();
